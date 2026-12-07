@@ -26,6 +26,7 @@ external_components:
 | [`voltas_ac`](components/voltas_ac/) | `climate`, `switch` | Voltas A/C, 122LZF protocol family | Stable. Two-way sync (TX + RX) validated on the AC-133B remote |
 | [`samsung_ac_ir`](components/samsung_ac_ir/) | `climate`, `switch`, `button` | Samsung A/C, SAMSUNG_AC 14-byte IR family (post-2018, non-WindFree) | Climate + five aux switches (Fast / Quiet / Beep / Clean / Display) + two stored-mode toggle buttons (Beep / Clean). 21-byte timer frame and remote's trigger / Capacity buttons deferred |
 | [`midea_ac_ir`](components/midea_ac_ir/) | `climate`, `switch`, `button` | Midea A/C, Coolix 24-bit + Coolix48, RG51-remote generation | Protocol mapped & TX-verified live against an RG51Y5/E unit. Timers (Coolix48) deferred |
+| [`backup`](components/backup/) | top-level | Any device with `web_server` | Fork of dentra's `backup`: serves the config at `/config.yaml` with `!secret` values redacted rather than in plaintext |
 
 ### `voltas_ac`
 
