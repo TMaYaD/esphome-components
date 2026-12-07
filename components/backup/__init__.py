@@ -2,6 +2,8 @@
 # Dennis Trachuk; see LICENSE.dentra). The fork embeds the redacted config:
 # values loaded via !secret are stored as `!secret <name>`, not in plaintext.
 import gzip
+import hashlib
+import json
 import logging
 from copy import deepcopy
 
@@ -27,10 +29,36 @@ CODEOWNERS = ["@tmayad"]
 AUTO_LOAD = ["web_server_base"]
 
 CONF_BACKUP = "backup"
+CONF_SECRETS_DIGEST = "secrets_digest"
 KEY_SECRETS = "secrets"
+
+# The digest is served unauthenticated, and whoever can fetch it is on the LAN
+# and likely knows the WiFi secrets already. It resists brute force only
+# because guesses must cover every secret at once, including a high-entropy
+# one: an api/ota noise key is 44 chars, a human password isn't.
+MIN_STRONG_SECRET_LEN = 32
 
 backup_ns = cg.esphome_ns.namespace("backup")
 Backup = backup_ns.class_("Backup", cg.Component)
+
+
+def _secrets_digest(secrets):
+    """Digest of every secret this config uses (value -> name map), or None."""
+    if not secrets:
+        return None
+    if not any(len(value) >= MIN_STRONG_SECRET_LEN for value in secrets):
+        _LOGGER.warning(
+            "backup: no secret is %d+ chars, so %s could be brute-forced; "
+            "omitting it (secret changes won't show when reconciling this device)",
+            MIN_STRONG_SECRET_LEN,
+            CONF_SECRETS_DIGEST,
+        )
+        return None
+    # Names are included, so pointing a field at a different secret counts as
+    # a change; JSON keeps the encoding unambiguous ("ab"+"c" != "a"+"bc")
+    by_name = sorted((name, value) for value, name in secrets.items())
+    payload = json.dumps(by_name, separators=(",", ":"))
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
 
 
 def _capture_secrets(config):
@@ -45,6 +73,15 @@ def _capture_secrets(config):
             "the embedded config can't be redacted; refusing to embed it"
         )
     CORE.data.setdefault(CONF_BACKUP, {})[KEY_SECRETS] = dict(secrets)
+
+    # Stored in the validated config, not just the embedded copy, so anything
+    # that validates the local config (`esphome config`, esphome-plus
+    # reconcile) sees the same digest the device serves.
+    digest = _secrets_digest(secrets)
+    if digest is None:
+        config.pop(CONF_SECRETS_DIGEST, None)
+    else:
+        config[CONF_SECRETS_DIGEST] = digest
     return config
 
 
@@ -61,6 +98,9 @@ CONFIG_SCHEMA = cv.All(
                     cv.Required(CONF_PASSWORD): cv.string_strict,
                 }
             ),
+            # Accepted only so a config restored from a backup validates;
+            # always recomputed from the current secrets.
+            cv.Optional(CONF_SECRETS_DIGEST): cv.string,
         }
     ).extend(cv.COMPONENT_SCHEMA),
     _capture_secrets,
