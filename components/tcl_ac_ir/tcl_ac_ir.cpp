@@ -44,9 +44,7 @@ static const uint8_t kBaseState[kTcl112AcStateLength] = {
     0x38, 0x00, 0x00, 0x00, 0x00, 0x7B};
 
 void TclAcClimate::setup() {
-  if (this->receiver_ != nullptr) {
-    this->receiver_->register_listener(this);
-  }
+  // Receiver listener registration happens in climate.py to_code().
   // Initial publish so HA shows *something* before any TX/RX activity.
   this->mode = climate::CLIMATE_MODE_OFF;
   this->target_temperature = 25.0f;

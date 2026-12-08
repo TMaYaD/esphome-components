@@ -39,9 +39,7 @@ static constexpr uint32_t kSamsungAcCarrierHz      = 38000;
 static constexpr uint16_t kSamsungAcSectionBytes   = 7;
 
 void SamsungAcClimate::setup() {
-  if (this->receiver_ != nullptr) {
-    this->receiver_->register_listener(this);
-  }
+  // Receiver listener registration happens in climate.py to_code().
   // Initial publish so HA shows *something* before any TX/RX activity.
   this->mode = climate::CLIMATE_MODE_OFF;
   this->target_temperature = 25.0f;

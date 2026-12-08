@@ -15,7 +15,7 @@ arrive split and never decode.
 
 import esphome.codegen as cg
 import esphome.config_validation as cv
-from esphome.components import climate, remote_transmitter, remote_receiver
+from esphome.components import climate, remote_base, remote_transmitter, remote_receiver
 
 from . import MideaAcClimate
 
@@ -47,3 +47,11 @@ async def to_code(config):
     if CONF_RECEIVER_ID in config:
         rx = await cg.get_variable(config[CONF_RECEIVER_ID])
         cg.add(var.set_receiver(rx))
+        # ESPHome 2026.11+ sizes the receiver's listener table at codegen,
+        # so registration must happen here (a C++ register_listener() call
+        # from setup() fails a static_assert). Older releases lack
+        # add_listener but accept the same call emitted directly.
+        if hasattr(remote_base, "add_listener"):
+            remote_base.add_listener(rx, var)
+        else:
+            cg.add(rx.register_listener(var))
